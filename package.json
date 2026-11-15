@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:check": "tsx scripts/db-check.ts",
+    "db:demo:production": "tsx scripts/production-demo-data.ts",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
     "i18n:check": "node scripts/check-i18n-coverage.mjs",
