@@ -72,6 +72,9 @@ export async function setStudentPaymentStatus(input: { studentId: string; period
   if (!Number.isInteger(input.periodNumber) || input.periodNumber < 1) throw new AppError("VALIDATION_ERROR", "Некорректный платёжный период", 400);
   const student = await prisma.student.findFirst({ where: { id: input.studentId, archivedAt: null, status: { not: "ARCHIVED" } }, select: { id: true } });
   if (!student) throw new AppError("NOT_FOUND", "Ученик не найден", 404);
+  const completedLessons = await prisma.attendance.count({ where: { studentId: input.studentId, status: { not: "LESSON_CANCELLED" }, lesson: { status: "COMPLETED", archivedAt: null } } });
+  // The current period and one paid in advance.
+  if (input.periodNumber > paymentPeriodCount(completedLessons) + 1) throw new AppError("VALIDATION_ERROR", "Этот платёжный период ещё не наступил", 400);
   const bounds = paymentPeriodForLessons(input.periodNumber);
   const payment = await prisma.studentPayment.upsert({
     where: { studentId_periodNumber: { studentId: input.studentId, periodNumber: input.periodNumber } },

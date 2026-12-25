@@ -178,6 +178,7 @@ export async function updateGroup(groupId:string, raw:unknown, actor:Authenticat
   const trusted=requireRole(actor,["ADMIN"]), input=updateGroupSchema.parse(raw);
   return prisma.$transaction(async tx=>{
     const previous=await tx.group.findFirst({where:{id:groupId,archivedAt:null},select:{id:true,name:true,level:true,capacity:true,status:true,endDate:true,note:true}}); if(!previous) throw new AppError("NOT_FOUND","Группа не найдена",404);
+    if(input.capacity!==undefined&&input.capacity<await tx.studentGroupEnrollment.count({where:{groupId,status:"ACTIVE"}}))throw new AppError("BUSINESS_RULE_VIOLATION","Вместимость меньше числа учеников в группе",409);
     const updated=await tx.group.update({where:{id:groupId},data:input,select:{id:true,name:true,level:true,capacity:true,status:true,endDate:true,note:true}});
     await writeAuditLog(tx,{actorUserId:trusted.userId,action:"UPDATE",entityType:"Group",entityId:groupId,previousData:previous,newData:updated}); return updated;
   });
