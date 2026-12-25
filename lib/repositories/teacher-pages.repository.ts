@@ -1,5 +1,6 @@
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
+import { memberOnDay } from "../attendance/lesson-day";
 import type { Prisma } from "../../generated/prisma/client";
 
 const fullName=(row:{firstName:string;lastName:string})=>`${row.firstName} ${row.lastName}`;
@@ -69,8 +70,8 @@ export async function getTeacherStudent(userId:string,studentId:string){
 
 export async function getTeacherAttendance(userId:string){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const lessons=await prisma.lesson.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{lessonDate:"desc"},take:60,select:{id:true,title:true,lessonDate:true,status:true,group:{select:{id:true,name:true,enrollments:{where:{status:"ACTIVE",endedAt:null},select:{student:{select:{id:true,firstName:true,lastName:true}}}}}},attendance:{select:{studentId:true,status:true,comment:true}}}});
-  return {groups,lessons:lessons.map(row=>({...row,lessonDate:row.lessonDate.toISOString(),group:{...row.group,enrollments:row.group.enrollments.map(item=>({student:{...item.student,name:fullName(item.student)}}))}}))};
+  const lessons=await prisma.lesson.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{lessonDate:"desc"},take:60,select:{id:true,title:true,lessonDate:true,status:true,group:{select:{id:true,name:true,enrollments:{select:{startedAt:true,endedAt:true,student:{select:{id:true,firstName:true,lastName:true}}}}}},attendance:{select:{studentId:true,status:true,comment:true}}}});
+  return {groups,lessons:lessons.map(row=>({...row,lessonDate:row.lessonDate.toISOString(),group:{...row.group,enrollments:row.group.enrollments.filter(item=>memberOnDay(item,row.lessonDate)).map(item=>({student:{...item.student,name:fullName(item.student)}}))}}))};
 }
 
 export async function getTeacherLessons(userId:string){

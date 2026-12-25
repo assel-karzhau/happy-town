@@ -4,6 +4,7 @@ import type { AuthenticatedActor } from "../permissions/actor";
 import { requireRole } from "../permissions/actor";
 import { createLessonSchema, saveAttendanceSchema } from "../validators";
 import { writeAuditLog } from "./audit.service";
+import { lessonDayBounds } from "../attendance/lesson-day";
 import { requireOwnTeacherIdentity, requireTeacherGroupAccess } from "./ownership.service";
 
 export async function createLesson(raw:unknown, actor:AuthenticatedActor|null) {
@@ -15,7 +16,7 @@ export async function createLesson(raw:unknown, actor:AuthenticatedActor|null) {
       tx.group.findFirst({where:{id:input.groupId,archivedAt:null,status:{not:"ARCHIVED"}},select:{id:true,bookId:true,academicPeriodId:true}}),
       tx.unit.findFirst({where:{id:input.unitId,bookId:input.bookId,archivedAt:null},select:{id:true}}),
       tx.topic.findFirst({where:{id:input.topicId,unitId:input.unitId,archivedAt:null},select:{id:true}}),
-      tx.teacherGroupAssignment.findFirst({where:{teacherId:input.teacherId,groupId:input.groupId,startedAt:{lte:input.lessonDate},OR:[{endedAt:null},{endedAt:{gte:input.lessonDate}}]},select:{id:true}}),
+      tx.teacherGroupAssignment.findFirst({where:{teacherId:input.teacherId,groupId:input.groupId,startedAt:{lt:lessonDayBounds(input.lessonDate).end},OR:[{endedAt:null},{endedAt:{gte:lessonDayBounds(input.lessonDate).start}}]},select:{id:true}}),
     ]);
     if(!group||!unit||!topic) throw new AppError("BUSINESS_RULE_VIOLATION","Учебник, раздел или тема не соответствуют группе",409);
     if(group.bookId!==input.bookId||group.academicPeriodId!==input.academicPeriodId) throw new AppError("BUSINESS_RULE_VIOLATION","Урок не соответствует программе группы",409);
@@ -33,7 +34,7 @@ export async function saveAttendance(raw:unknown, actor:AuthenticatedActor|null)
     if(!lesson) throw new AppError("NOT_FOUND","Урок не найден",404);
     await requireTeacherGroupAccess(tx,trusted,lesson.groupId);
     const studentIds=input.entries.map(entry=>entry.studentId);
-    const enrolled=await tx.studentGroupEnrollment.findMany({where:{studentId:{in:studentIds},groupId:lesson.groupId,startedAt:{lte:lesson.lessonDate},OR:[{endedAt:null},{endedAt:{gte:lesson.lessonDate}}]},select:{studentId:true}});
+    const enrolled=await tx.studentGroupEnrollment.findMany({where:{studentId:{in:studentIds},groupId:lesson.groupId,startedAt:{lt:lessonDayBounds(lesson.lessonDate).end},OR:[{endedAt:null},{endedAt:{gte:lessonDayBounds(lesson.lessonDate).start}}]},select:{studentId:true}});
     const allowed=new Set(enrolled.map(row=>row.studentId));
     if(studentIds.some(studentId=>!allowed.has(studentId))) throw new AppError("BUSINESS_RULE_VIOLATION","Один или несколько учеников не состояли в группе на дату урока",409);
     const statuses=lesson.status==="CANCELLED"?input.entries.map(entry=>({...entry,status:"LESSON_CANCELLED" as const})):input.entries;
