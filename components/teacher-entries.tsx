@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ListChecks, Loader2, X } from "lucide-react";
 import { useI18n } from "./i18n-provider";
+import { useEscape } from "./use-escape";
 import { teacherMessage, type TeacherMessage } from "../lib/i18n/teacher";
 import { apiErrorMessage } from "../lib/i18n/api-errors";
 
@@ -27,6 +28,8 @@ export function TeacherEntries(props: Props) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEscape(() => setOpen(false));
 
   function show() {
     setValues(Object.fromEntries(props.rows.map(row => [row.studentId, row.value])));

@@ -76,10 +76,10 @@ export function AdminPayments() {
   return <div className="payments-page">
     {data && <Summary data={data}/>} 
     <div className="payment-toolbar">
-      <div className="payment-filter-tabs" role="tablist" aria-label={t("Статус оплаты")}>
-        <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{t("Все")}</button>
-        <button className={filter === "due" ? "active" : ""} onClick={() => setFilter("due")}>{t("Требуют оплаты")}</button>
-        <button className={filter === "paid" ? "active" : ""} onClick={() => setFilter("paid")}>{t("Оплачено")}</button>
+      <div className="payment-filter-tabs" role="group" aria-label={t("Статус оплаты")}>
+        <button aria-pressed={filter === "all"} className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{t("Все")}</button>
+        <button aria-pressed={filter === "due"} className={filter === "due" ? "active" : ""} onClick={() => setFilter("due")}>{t("Требуют оплаты")}</button>
+        <button aria-pressed={filter === "paid"} className={filter === "paid" ? "active" : ""} onClick={() => setFilter("paid")}>{t("Оплачено")}</button>
       </div>
       <label className="admin-search"><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Поиск ученика")} aria-label={t("Поиск ученика")}/></label>
       <select value={teacherId} onChange={event => setTeacherId(event.target.value)} aria-label={t("Фильтр по преподавателю")}><option value="">{t("Все преподаватели")}</option>{data?.teachers.map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select>

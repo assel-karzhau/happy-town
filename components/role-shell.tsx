@@ -94,7 +94,7 @@ export function RoleShell({ role, user, children }: { role: Role; user: { name: 
     </aside>
 
     {drawer && <button className="drawer-backdrop" onClick={() => setDrawer(false)} aria-label={t("closeMenu")} />}
-    <aside className={`mobile-drawer role-mobile-drawer ${drawer ? "open" : ""}`} aria-hidden={!drawer}>
+    <aside className={`mobile-drawer role-mobile-drawer ${drawer ? "open" : ""}`} inert={!drawer}>
       <header>
         <Link href={`/${role}`} onClick={() => setDrawer(false)} aria-label={t("happyHome")}><Logo size={54} /></Link>
         <button className="icon-btn" onClick={() => setDrawer(false)} aria-label={t("closeMenu")}><X size={20} /></button>

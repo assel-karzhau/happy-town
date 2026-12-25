@@ -1,5 +1,6 @@
 "use client";
 
+import { useEscape } from "../use-escape";
 import { Archive, Check, Ellipsis, Loader2, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -48,6 +49,7 @@ export function TeacherActionMenu({ kind, item }: { kind: Kind; item: Item }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  useEscape(() => { setOpen(false); setEditing(false); setConfirmingArchive(false); });
 
   async function run(action: string, data: Record<string, unknown> = {}) {
     setBusy(true);
