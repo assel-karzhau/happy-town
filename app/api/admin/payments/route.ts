@@ -1,3 +1,4 @@
+import { readJsonObject } from "../../../../lib/http/read-json";
 import { requireAdmin } from "../../../../lib/auth/authorization";
 import { AppError } from "../../../../lib/errors/app-error";
 import { apiError } from "../../../../lib/http/api-response";
@@ -16,7 +17,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const user = await requireAdmin();
-    const body = await request.json();
+    const body = await readJsonObject(request);
     if (typeof body.studentId !== "string" || !["PAID", "UNPAID"].includes(body.status)) throw new AppError("VALIDATION_ERROR", "Некорректные данные оплаты", 400);
     const payment = await setStudentPaymentStatus({ studentId: body.studentId, periodNumber: Number(body.periodNumber), status: body.status, actorUserId: user.userId });
     return Response.json({ ok: true, payment });

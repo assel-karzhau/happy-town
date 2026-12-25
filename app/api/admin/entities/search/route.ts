@@ -1,3 +1,4 @@
+import { readJsonObject } from "../../../../../lib/http/read-json";
 import { z } from "zod";
 import { requireAdmin } from "../../../../../lib/auth/authorization";
 import { apiError } from "../../../../../lib/http/api-response";
@@ -19,7 +20,7 @@ const searchSchema = z.object({
 export async function POST(request: Request) {
   try {
     await requireAdmin();
-    const { kind, ...options } = searchSchema.parse(await request.json());
+    const { kind, ...options } = searchSchema.parse(await readJsonObject(request));
     return Response.json({ ok: true, ...(await listAdminEntities(kind, options)) }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return apiError(error);
