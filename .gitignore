@@ -48,3 +48,6 @@ tsconfig.tsbuildinfo
 /desktop-version.png
 /phone-version.png
 /logo.jpeg
+
+# local dev server logs
+/dev-*.log
