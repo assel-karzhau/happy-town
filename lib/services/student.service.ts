@@ -1,4 +1,5 @@
 import { prisma } from "../db/prisma";
+import { lockGroup, lockStudents } from "../db/locks";
 import { AppError } from "../errors/app-error";
 import type { AuthenticatedActor } from "../permissions/actor";
 import { requireRole } from "../permissions/actor";
@@ -8,6 +9,7 @@ import { writeAuditLog } from "./audit.service";
 export async function linkParentToStudent(raw:unknown, actor:AuthenticatedActor|null) {
   const trusted=requireRole(actor,["ADMIN"]); const input=linkParentSchema.parse(raw);
   return prisma.$transaction(async tx=>{
+    await lockStudents(tx,[input.studentId]);
     const [parent,student]=await Promise.all([tx.user.findFirst({where:{id:input.parentId,role:"PARENT",archivedAt:null},select:{id:true}}),tx.student.findFirst({where:{id:input.studentId,archivedAt:null},select:{id:true}})]);
     if(!parent||!student) throw new AppError("NOT_FOUND","Родитель или ученик не найден",404);
     const existing=await tx.parentStudentRelation.findFirst({where:{parentId:input.parentId,studentId:input.studentId,archivedAt:null},select:{id:true}});
@@ -23,6 +25,7 @@ export async function linkParentToStudent(raw:unknown, actor:AuthenticatedActor|
 export async function transferStudent(raw:unknown, actor:AuthenticatedActor|null) {
   const trusted=requireRole(actor,["ADMIN"]); const input=transferStudentSchema.parse(raw);
   return prisma.$transaction(async tx=>{
+    await lockGroup(tx,input.targetGroupId); await lockStudents(tx,[input.studentId]);
     const student=await tx.student.findFirst({where:{id:input.studentId,archivedAt:null,status:"ACTIVE"},select:{id:true}});
     const target=await tx.group.findFirst({where:{id:input.targetGroupId,archivedAt:null,status:{in:["RECRUITING","ACTIVE"]}},select:{id:true,capacity:true,_count:{select:{enrollments:{where:{status:"ACTIVE"}}}}}});
     if(!student||!target) throw new AppError("NOT_FOUND","Ученик или целевая группа не найдены",404);

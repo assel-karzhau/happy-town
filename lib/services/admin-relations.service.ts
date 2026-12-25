@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../db/prisma";
+import { lockGroup, lockStudents } from "../db/locks";
 import { AppError } from "../errors/app-error";
 import type { AuthenticatedActor } from "../permissions/actor";
 import { requireRole } from "../permissions/actor";
@@ -11,6 +12,7 @@ export async function addStudentsToGroup(raw:unknown,actor:AuthenticatedActor|nu
   const trusted=requireRole(actor,["ADMIN"]),input=z.object({groupId:id,studentIds:z.array(id).min(1).max(100)}).parse(raw);
   const uniqueStudentIds=[...new Set(input.studentIds)];
   return prisma.$transaction(async tx=>{
+    await lockGroup(tx,input.groupId); await lockStudents(tx,uniqueStudentIds);
     const group=await tx.group.findFirst({where:{id:input.groupId,archivedAt:null,status:{in:["RECRUITING","ACTIVE"]}},select:{id:true,name:true,capacity:true,enrollments:{where:{status:"ACTIVE"},select:{studentId:true}}}});
     if(!group)throw new AppError("NOT_FOUND","Группа не найдена",404);
     const newIds=uniqueStudentIds.filter(studentId=>!group.enrollments.some(row=>row.studentId===studentId));
@@ -44,6 +46,7 @@ export async function unlinkParentFromStudent(raw:unknown,actor:AuthenticatedAct
 export async function assignTeacherToGroup(raw:unknown,actor:AuthenticatedActor|null){
   const trusted=requireRole(actor,["ADMIN"]),input=z.object({teacherId:id,groupId:id,startedAt:z.coerce.date().default(()=>new Date())}).parse(raw);
   return prisma.$transaction(async tx=>{
+    await lockGroup(tx,input.groupId);
     const [teacher,group,current]=await Promise.all([
       tx.user.findFirst({where:{id:input.teacherId,role:"TEACHER",status:"ACTIVE",archivedAt:null},select:{id:true}}),
       tx.group.findFirst({where:{id:input.groupId,archivedAt:null},select:{id:true}}),

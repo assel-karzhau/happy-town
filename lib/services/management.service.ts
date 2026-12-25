@@ -1,4 +1,5 @@
 import { prisma } from "../db/prisma";
+import { lockGroup } from "../db/locks";
 import { hash } from "bcryptjs";
 import { AppError } from "../errors/app-error";
 import type { AuthenticatedActor } from "../permissions/actor";
@@ -80,6 +81,7 @@ export async function createStudentWithRelations(raw:unknown, actor:Authenticate
     const now=new Date();
     if(links.parentId&&!await tx.user.findFirst({where:{id:links.parentId,role:"PARENT",status:"ACTIVE",archivedAt:null},select:{id:true}}))throw new AppError("NOT_FOUND","Активный родитель не найден",404);
     if(links.groupId){
+      await lockGroup(tx,links.groupId);
       const group=await tx.group.findFirst({where:{id:links.groupId,archivedAt:null,status:{in:["RECRUITING","ACTIVE"]}},select:{capacity:true,_count:{select:{enrollments:{where:{status:"ACTIVE"}}}}}});
       if(!group)throw new AppError("NOT_FOUND","Активная группа не найдена",404);
       if(group._count.enrollments>=group.capacity)throw new AppError("BUSINESS_RULE_VIOLATION","В группе нет свободных мест",409);
@@ -181,6 +183,7 @@ export async function createGroupWithTeacher(raw:unknown, actor:AuthenticatedAct
 export async function updateGroup(groupId:string, raw:unknown, actor:AuthenticatedActor|null) {
   const trusted=requireRole(actor,["ADMIN"]), input=updateGroupSchema.parse(raw);
   return prisma.$transaction(async tx=>{
+    await lockGroup(tx,groupId);
     const previous=await tx.group.findFirst({where:{id:groupId,archivedAt:null},select:{id:true,name:true,level:true,capacity:true,status:true,endDate:true,note:true}}); if(!previous) throw new AppError("NOT_FOUND","Группа не найдена",404);
     if(input.capacity!==undefined&&input.capacity<await tx.studentGroupEnrollment.count({where:{groupId,status:"ACTIVE"}}))throw new AppError("BUSINESS_RULE_VIOLATION","Вместимость меньше числа учеников в группе",409);
     const updated=await tx.group.update({where:{id:groupId},data:input,select:{id:true,name:true,level:true,capacity:true,status:true,endDate:true,note:true}});
