@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, Check, Edit3, FileText, Layers3, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
 import type { AdminCatalogData, AdminCatalogKind } from "../lib/types/admin-api";
 import { useI18n } from "./i18n-provider";
+import { useEscape } from "./use-escape";
 import { adminMessage, type AdminMessage } from "../lib/i18n/admin";
 import { apiErrorMessage } from "../lib/i18n/api-errors";
 import type { Locale } from "../lib/i18n/messages";
@@ -15,7 +16,7 @@ type Props={kind:AdminCatalogKind;data:AdminCatalogData};
 const labels={books:{one:"учебник",title:"Учебники",add:"Добавить учебник",description:"Учебные материалы, доступные при создании групп."},units:{one:"раздел",title:"Разделы",add:"Добавить раздел",description:"Структура учебников и последовательность обучения."},skills:{one:"категорию навыков",title:"Категории навыков",add:"Добавить категорию",description:"Единые критерии для оценивания прогресса учеников."}} as const;
 
 async function requestJson(url:string,locale:Locale,options?:RequestInit){const response=await fetch(url,{...options,headers:{"content-type":"application/json",...(options?.headers||{})}});const payload=await response.json();if(!response.ok)throw new Error(apiErrorMessage(locale,payload,adminMessage(locale,"Не удалось выполнить операцию")));return payload}
-function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:React.ReactNode}){const {locale}=useI18n();const t=(key:AdminMessage,values?:Record<string,string|number>)=>adminMessage(locale,key,values);return <div className="admin-modal-layer" onMouseDown={event=>event.target===event.currentTarget&&onClose()}><section className="admin-modal catalog-modal" role="dialog" aria-modal="true" aria-label={title}><header><div><span>Happy Town</span><h2>{title}</h2></div><button type="button" onClick={onClose} aria-label={t("Закрыть")}><X size={20}/></button></header>{children}</section></div>}
+function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:React.ReactNode}){const {locale}=useI18n();const t=(key:AdminMessage,values?:Record<string,string|number>)=>adminMessage(locale,key,values);useEscape(onClose);return <div className="admin-modal-layer" onMouseDown={event=>event.target===event.currentTarget&&onClose()}><section className="admin-modal catalog-modal" role="dialog" aria-modal="true" aria-label={title}><header><div><span>Happy Town</span><h2>{title}</h2></div><button type="button" onClick={onClose} aria-label={t("Закрыть")}><X size={20}/></button></header>{children}</section></div>}
 
 export function AdminCatalogManager({kind,data}:Props){const {locale}=useI18n();const t=(key:AdminMessage,values?:Record<string,string|number>)=>adminMessage(locale,key,values);
   const router=useRouter();const [form,setForm]=useState<CatalogItem|"new"|null>(null);const [removing,setRemoving]=useState<CatalogItem|null>(null);const [toast,setToast]=useState<{text:string;tone:"success"|"danger"}|null>(null);const [busy,setBusy]=useState(false);

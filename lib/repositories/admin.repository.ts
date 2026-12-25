@@ -26,9 +26,9 @@ const fullName = (row:{firstName:string;lastName:string}) => `${row.firstName} $
 const dateOnly = (value:Date|null) => value ? value.toISOString().slice(0,10) : "";
 const maskedIin = (value:string|null) => value ? `********${value.slice(-4)}` : undefined;
 
-const parentDto = (row: Prisma.UserGetPayload<{select:typeof userSelect}>): Parent => ({ id:row.id,name:fullName(row),phone:row.phone??"",email:row.email??"",maskedIin:maskedIin(row.iin),studentIds:row.parentRelations.map(item=>item.studentId),status:status(row.status) });
-const teacherDto = (row: Prisma.UserGetPayload<{select:typeof userSelect}>): Teacher => ({ id:row.id,name:fullName(row),phone:row.phone??"",email:row.email??"",maskedIin:maskedIin(row.iin),groupIds:row.teacherAssignments.map(item=>item.groupId),status:status(row.status) });
-const studentDto = (row: Prisma.StudentGetPayload<{select:typeof studentSelect}>): AdminStudent => ({ id:row.id,name:fullName(row),birthDate:dateOnly(row.dateOfBirth),level:row.currentLevel??"—",groupId:row.enrollments[0]?.groupId,parentIds:row.parentRelations.map(item=>item.parentId),status:status(row.status) });
+const parentDto = (row: Prisma.UserGetPayload<{select:typeof userSelect}>): Parent => ({ id:row.id,firstName:row.firstName,lastName:row.lastName,name:fullName(row),phone:row.phone??"",email:row.email??"",maskedIin:maskedIin(row.iin),studentIds:row.parentRelations.map(item=>item.studentId),status:status(row.status) });
+const teacherDto = (row: Prisma.UserGetPayload<{select:typeof userSelect}>): Teacher => ({ id:row.id,firstName:row.firstName,lastName:row.lastName,name:fullName(row),phone:row.phone??"",email:row.email??"",maskedIin:maskedIin(row.iin),groupIds:row.teacherAssignments.map(item=>item.groupId),status:status(row.status) });
+const studentDto = (row: Prisma.StudentGetPayload<{select:typeof studentSelect}>): AdminStudent => ({ id:row.id,firstName:row.firstName,lastName:row.lastName,name:fullName(row),birthDate:dateOnly(row.dateOfBirth),level:row.currentLevel??"—",groupId:row.enrollments[0]?.groupId,parentIds:row.parentRelations.map(item=>item.parentId),status:status(row.status) });
 const groupDto = (row: Prisma.GroupGetPayload<{select:typeof groupSelect}>): AdminGroup => ({ id:row.id,name:row.name,level:row.level,teacherId:row.teacherAssignments[0]?.teacherId,bookId:row.bookId,periodId:row.academicPeriodId,capacity:row.capacity,studentIds:row.enrollments.map(item=>item.studentId),status:status(row.status) });
 
 export async function getAdminPortalData(): Promise<AdminPortalData> {
@@ -82,15 +82,17 @@ function archiveDto(sourceId:string,kind:NonNullable<ArchivedEntity["kind"]>,ent
 export async function listAdminEntities(kind:AdminEntityKind, options:{query?:string;status?:"active"|"archived";sort?:"name"|"newest";page:number;pageSize:number}) {
   const {query="",status:filter="active",sort="newest",page,pageSize}=options;
   const archivedAt = filter==="archived" ? {not:null} : null;
+  // "Имя Фамилия" must match across both columns, so every word is looked up separately.
+  const words=query.trim().split(/\s+/).filter(Boolean).slice(0,6);
   const skip=(page-1)*pageSize;
   if(kind==="parents"||kind==="teachers") {
     const role=kind==="parents"?"PARENT":"TEACHER";
-    const where:Prisma.UserWhereInput={role,archivedAt,...(query?{OR:[{firstName:{contains:query,mode:"insensitive"}},{lastName:{contains:query,mode:"insensitive"}},{email:{contains:query,mode:"insensitive"}},{phone:{contains:query}}]}:{})};
+    const where:Prisma.UserWhereInput={role,archivedAt,AND:words.map(word=>({OR:[{firstName:{contains:word,mode:"insensitive"}},{lastName:{contains:word,mode:"insensitive"}},{email:{contains:word,mode:"insensitive"}},{phone:{contains:word}}]}))};
     const [rows,total]=await Promise.all([prisma.user.findMany({where,select:userSelect,skip,take:pageSize,orderBy:sort==="name"?[{lastName:"asc"},{firstName:"asc"}]:[{createdAt:"desc"}]}),prisma.user.count({where})]);
     return {items:kind==="parents"?rows.map(parentDto):rows.map(teacherDto),total,page,pageSize};
   }
   if(kind==="students") {
-    const where:Prisma.StudentWhereInput={archivedAt,...(query?{OR:[{firstName:{contains:query,mode:"insensitive"}},{lastName:{contains:query,mode:"insensitive"}},{currentLevel:{contains:query,mode:"insensitive"}}]}:{})};
+    const where:Prisma.StudentWhereInput={archivedAt,AND:words.map(word=>({OR:[{firstName:{contains:word,mode:"insensitive"}},{lastName:{contains:word,mode:"insensitive"}},{currentLevel:{contains:word,mode:"insensitive"}}]}))};
     const [rows,total]=await Promise.all([prisma.student.findMany({where,select:studentSelect,skip,take:pageSize,orderBy:sort==="name"?[{lastName:"asc"},{firstName:"asc"}]:[{createdAt:"desc"}]}),prisma.student.count({where})]);
     return {items:rows.map(studentDto),total,page,pageSize};
   }
