@@ -82,6 +82,7 @@ export function TeacherActionMenu({ kind, item }: { kind: Kind; item: Item }) {
       <Ellipsis size={19} />
     </button>
     {open && <div className="record-action-popover" role="menu">
+      {(kind === "lesson" || kind === "test") && item.status && item.status !== "COMPLETED" && <button type="button" role="menuitem" disabled={busy} onClick={() => void run(config.update, { status: "COMPLETED" })}><Check size={16} />{t(kind === "lesson" ? "Завершить урок" : "Завершить тест")}</button>}
       <button type="button" role="menuitem" onClick={() => { setEditing(true); setOpen(false); }}><Pencil size={16} />{t("Редактировать")}</button>
       <button type="button" role="menuitem" className="destructive" disabled={busy} onClick={() => { setConfirmingArchive(true); setOpen(false); }}>{busy ? <Loader2 className="spin" size={16} /> : <Archive size={16} />}{t("В архив")}</button>
     </div>}

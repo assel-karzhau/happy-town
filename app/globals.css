@@ -405,3 +405,9 @@ img{max-width:100%;height:auto}
 .login-card form{grid-template-columns:minmax(0,1fr)}
 .login-card label,.login-card label>div{min-width:0}
 @media(max-width:760px){.language-switcher button{min-width:44px;min-height:40px}.role-topbar .mobile-header-actions{display:flex;align-items:center;gap:8px}}
+.teacher-entries{display:grid;gap:6px;justify-items:start;grid-column:1/-1}
+.entries-dialog{max-height:90vh;overflow-y:auto}
+.entries-list{display:grid;gap:8px}
+.entries-list label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,160px);gap:10px;align-items:center}
+.entries-list input,.entries-list select{height:40px;border:1px solid var(--border);border-radius:10px;padding:0 10px;background:#fff;min-width:0;width:100%}
+.page-toolbar .search{display:flex;align-items:center;gap:8px}

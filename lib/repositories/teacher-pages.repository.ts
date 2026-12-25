@@ -34,7 +34,9 @@ export async function getTeacherDashboard(userId:string){
 export async function getTeacherGroups(userId:string){
   await teacherIdentity(userId);
   const rows=await prisma.teacherGroupAssignment.findMany({where:assignmentWhere(userId),orderBy:{group:{name:"asc"}},select:{group:{select:{id:true,name:true,level:true,status:true,capacity:true,startDate:true,endDate:true,book:{select:{name:true,units:{where:{archivedAt:null},orderBy:{order:"asc"},select:{id:true,name:true,topics:{where:{archivedAt:null},orderBy:{order:"asc"},select:{id:true,name:true}}}}}},academicPeriod:{select:{id:true,name:true}},enrollments:{where:{status:"ACTIVE",endedAt:null},select:{studentId:true}},lessons:{where:{archivedAt:null},orderBy:{lessonDate:"desc"},take:1,select:{lessonDate:true,unit:{select:{name:true}},topic:{select:{name:true}}}}}}}});
-  return rows.map(({group})=>({id:group.id,name:group.name,level:group.level,status:group.status,capacity:group.capacity,book:group.book.name,period:group.academicPeriod.name,studentCount:group.enrollments.length,currentUnit:group.lessons[0]?.unit.name??group.book.units[0]?.name??null,currentTopic:group.lessons[0]?.topic.name??null,lastLesson:iso(group.lessons[0]?.lessonDate??null),progress:group.book.units.length?Math.min(100,Math.round((new Set(group.lessons.map?.(()=>"")??[]).size/group.book.units.length)*100)):0}));
+  const covered=await prisma.lesson.findMany({where:{groupId:{in:rows.map(row=>row.group.id)},status:"COMPLETED",archivedAt:null,unit:{archivedAt:null}},distinct:["groupId","unitId"],select:{groupId:true}});
+  const coveredUnits=(groupId:string)=>covered.filter(item=>item.groupId===groupId).length;
+  return rows.map(({group})=>({id:group.id,name:group.name,level:group.level,status:group.status,capacity:group.capacity,book:group.book.name,period:group.academicPeriod.name,studentCount:group.enrollments.length,currentUnit:group.lessons[0]?.unit.name??group.book.units[0]?.name??null,currentTopic:group.lessons[0]?.topic.name??null,lastLesson:iso(group.lessons[0]?.lessonDate??null),progress:group.book.units.length?Math.min(100,Math.round(coveredUnits(group.id)/group.book.units.length*100)):0}));
 }
 
 export async function getTeacherGroup(userId:string,groupId:string){
@@ -88,13 +90,13 @@ export async function getTeacherHomework(userId:string){
 
 export async function getTeacherWords(userId:string){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const items=await prisma.vocabularyWord.findMany({where:{archivedAt:null,OR:[{createdById:userId},{lesson:{groupId:{in:groupIds}}}]},orderBy:{createdAt:"desc"},select:{id:true,english:true,translation:true,example:true,learnedAt:true,topic:{select:{id:true,name:true,unit:{select:{id:true,name:true,book:{select:{id:true,name:true}}}}}},studentProgress:{select:{studentId:true,status:true}}}});
+  const items=await prisma.vocabularyWord.findMany({where:{archivedAt:null,OR:[{createdById:userId},{lesson:{groupId:{in:groupIds}}}]},orderBy:{createdAt:"desc"},select:{id:true,english:true,translation:true,example:true,learnedAt:true,topic:{select:{id:true,name:true,unit:{select:{id:true,name:true,book:{select:{id:true,name:true}}}}}},studentProgress:{where:{student:{enrollments:{some:{status:"ACTIVE",endedAt:null,groupId:{in:groupIds}}}}},select:{studentId:true,status:true,student:{select:{firstName:true,lastName:true}}}}}});
   return {groups,items:items.map(row=>({...row,learnedAt:row.learnedAt?.toISOString()??null}))};
 }
 
 export async function getTeacherTests(userId:string){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const items=await prisma.test.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{testDate:"desc"},select:{id:true,title:true,testDate:true,maxScore:true,status:true,group:{select:{id:true,name:true,enrollments:{where:{status:"ACTIVE",endedAt:null},select:{studentId:true}}}},unit:{select:{id:true,name:true}},results:{select:{id:true,studentId:true,score:true,maxScore:true,teacherComment:true,student:{select:{firstName:true,lastName:true}},skillScores:{select:{score:true,maxScore:true,skillCategory:{select:{name:true}}}}}}}});
+  const items=await prisma.test.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{testDate:"desc"},select:{id:true,title:true,testDate:true,maxScore:true,status:true,group:{select:{id:true,name:true,enrollments:{where:{status:"ACTIVE",endedAt:null},select:{studentId:true,student:{select:{firstName:true,lastName:true}}}}}},unit:{select:{id:true,name:true}},results:{select:{id:true,studentId:true,score:true,maxScore:true,teacherComment:true,student:{select:{firstName:true,lastName:true}},skillScores:{select:{score:true,maxScore:true,skillCategory:{select:{name:true}}}}}}}});
   return {groups,items:items.map(row=>({...row,testDate:row.testDate.toISOString(),maxScore:Number(row.maxScore),results:row.results.map(result=>({...result,score:Number(result.score),maxScore:Number(result.maxScore),student:{...result.student,name:fullName(result.student)},skillScores:result.skillScores.map(score=>({...score,score:Number(score.score),maxScore:Number(score.maxScore)}))}))}))};
 }
 
