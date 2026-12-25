@@ -198,6 +198,7 @@ model User {
   learningHistoryActions     LearningHistoryEvent[]   @relation("LearningHistoryActor")
   learningHistoryTeacherRefs LearningHistoryEvent[]   @relation("LearningHistoryTeacher")
   auditLogs                  AuditLog[]               @relation("AuditActor")
+  authSessions               AuthSession[]
 
   @@index([role, status])
   @@index([archivedAt])
@@ -822,4 +823,27 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// One row per sign-in. A JWT is accepted only while its row is not revoked.
+model AuthSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("auth_sessions")
+}
+
+/// Failed sign-in counters shared by every application instance. Keys are HMACs.
+model LoginThrottle {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("login_throttles")
 }

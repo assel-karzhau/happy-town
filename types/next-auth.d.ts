@@ -9,5 +9,5 @@ declare module "next-auth" {
 }
 
 declare module "next-auth/jwt" {
-  interface JWT { userId?: string; role?: UserRole }
+  interface JWT { userId?: string; role?: UserRole; sid?: string }
 }

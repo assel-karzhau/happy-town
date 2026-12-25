@@ -34,6 +34,7 @@ export async function updateUser(userId:string, raw:unknown, actor:Authenticated
     if(!previous) throw new AppError("NOT_FOUND","Пользователь не найден",404);
     const {password,...profile}=input; const passwordHash=password?await hash(password,12):undefined;
     const updated=await tx.user.update({where:{id:userId},data:{...profile,passwordHash},select:publicUser});
+    if(passwordHash)await tx.authSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
     await writeAuditLog(tx,{actorUserId:trusted.userId,action:"UPDATE",entityType:"User",entityId:userId,previousData:previous,newData:updated}); return updated;
   });
 }
@@ -46,6 +47,7 @@ export async function archiveUser(userId:string, actor:AuthenticatedActor|null) 
     const now=new Date();
     if(previous.role==="TEACHER") await tx.teacherGroupAssignment.updateMany({where:{teacherId:userId,isCurrent:true},data:{isCurrent:false,endedAt:now}});
     const updated=await tx.user.update({where:{id:userId},data:{status:"ARCHIVED",archivedAt:now},select:publicUser});
+    await tx.authSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:now}});
     await writeAuditLog(tx,{actorUserId:trusted.userId,action:"ARCHIVE",entityType:"User",entityId:userId,previousData:previous,newData:updated}); return updated;
   });
 }

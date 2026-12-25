@@ -4,7 +4,9 @@ import { compare } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "./lib/db/prisma";
 import type { UserRole } from "./generated/prisma/enums";
-import { clearLoginFailures, loginAttemptAllowed, recordLoginFailure } from "./lib/auth/login-rate-limit";
+import { getToken } from "next-auth/jwt";
+import { clientAddress, registerLoginAttempt, registerLoginSuccess } from "./lib/auth/login-rate-limit";
+import { createAuthSession, isAuthSessionActive, revokeAuthSession, SESSION_MAX_AGE_SECONDS } from "./lib/auth/session-store";
 
 const credentialsSchema = z.object({
   iin: z.string().transform(value=>value.replace(/\s/g,"")).pipe(z.string().regex(/^\d{12}$/)),
@@ -15,18 +17,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
   pages: { signIn: "/login" },
-  session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
+  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
   providers: [
     Credentials({
       name: "IIN and password",
       credentials: { iin: { type: "text" }, password: { type: "password" } },
-      async authorize(raw) {
+      async authorize(raw, request) {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) {
           await recordLogin("LOGIN_FAILED", null, "INVALID_INPUT");
           return null;
         }
-        if(!loginAttemptAllowed(parsed.data.iin)) {
+        const address = clientAddress(request.headers);
+        if (!(await registerLoginAttempt(parsed.data.iin, address))) {
           await recordLogin("LOGIN_FAILED", null, "RATE_LIMITED");
           return null;
         }
@@ -35,33 +38,45 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           select: { id: true, email: true, firstName: true, lastName: true, role: true, status: true, archivedAt: true, passwordHash: true },
         });
         if (!user?.passwordHash || user.status !== "ACTIVE" || user.archivedAt) {
-          recordLoginFailure(parsed.data.iin);
           await recordLogin("LOGIN_FAILED", user?.id ?? null, "ACCOUNT_UNAVAILABLE");
           return null;
         }
         const valid = await compare(parsed.data.password, user.passwordHash);
         if (!valid) {
-          recordLoginFailure(parsed.data.iin);
           await recordLogin("LOGIN_FAILED", user.id, "INVALID_CREDENTIALS");
           return null;
         }
-        clearLoginFailures(parsed.data.iin);
+        await registerLoginSuccess(parsed.data.iin, address);
+        await revokePreviousSession(request);
         await recordLogin("LOGIN", user.id, "SUCCESS");
         return { id: user.id, email: user.email, name: `${user.firstName} ${user.lastName}`, role: user.role };
       },
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
-      if (user) { token.userId = user.id; token.role = user.role as UserRole; }
-      return token;
+    async jwt({ token, user }) {
+      if (user?.id) { token.userId = user.id; token.role = user.role as UserRole; token.sid = await createAuthSession(user.id); return token; }
+      // Returning null signs the browser out: the session was revoked or predates server-side sessions.
+      return token.sid && await isAuthSessionActive(token.sid) ? token : null;
     },
     session({ session, token }) {
       if (session.user) { session.user.id = String(token.userId ?? token.sub); session.user.role = token.role as UserRole; }
       return session;
     },
   },
+  events: {
+    async signOut(message) {
+      if ("token" in message && message.token?.sid) await revokeAuthSession(message.token.sid);
+    },
+  },
 });
+
+/** Signing in again from the same browser ends the session it replaces. */
+async function revokePreviousSession(request: Request) {
+  const secureCookie = request.headers.get("cookie")?.includes("__Secure-authjs.session-token") ?? false;
+  const previous = await getToken({ req: request, secret: process.env.AUTH_SECRET, secureCookie });
+  if (previous?.sid) await revokeAuthSession(previous.sid);
+}
 
 async function recordLogin(action: "LOGIN" | "LOGIN_FAILED", actorUserId: string | null, result: string) {
   try {
