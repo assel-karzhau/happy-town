@@ -1,2 +1,3 @@
+import { notFoundOrThrow } from "../../../lib/http/not-found";
 import { requireParent } from "../../../lib/auth/authorization";import { getParentChildHomework } from "../../../lib/repositories/parent-pages.repository";import { ParentHomeworkPage } from "../../../components/parent-pages";
-export const dynamic="force-dynamic";export const revalidate=0;export default async function Page({searchParams}:{searchParams:Promise<{child?:string}>}){const user=await requireParent(),{child}=await searchParams;return <ParentHomeworkPage data={await getParentChildHomework(user.userId,child)}/>}
+export const dynamic="force-dynamic";export const revalidate=0;export default async function Page({searchParams}:{searchParams:Promise<{child?:string}>}){const user=await requireParent(),{child}=await searchParams;return <ParentHomeworkPage data={await getParentChildHomework(user.userId,child).catch(notFoundOrThrow)}/>}
