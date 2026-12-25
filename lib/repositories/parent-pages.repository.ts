@@ -1,5 +1,6 @@
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
+import { isUuid } from "../http/is-uuid";
 import { getAnalyticsPeriod, parsePeriodPreset } from "../analytics/period";
 import { getStudentAttendanceTrend, getStudentLearningTimeline, getStudentMonthlyReport, getStudentProgressSummary, getStudentTestTrend, getStudentVocabularyTrend } from "../services/student-analytics.service";
 
@@ -73,7 +74,9 @@ export async function getParentWordsAnalytics(parentId:string,studentId?:string,
   const base=await resolveChild(parentId,studentId),period=parsePeriodPreset(periodValue);
   if(!base.child)return {...base,period,summary:null,words:[],filterOptions:{books:[],units:[]}};
   const analyticsPeriod=getAnalyticsPeriod(period),query=filters?.q?.trim();
-  const where={studentId:base.child.id,word:{archivedAt:null,...(filters?.book?{topic:{unit:{bookId:filters.book}}}:{}),...(filters?.unit?{topic:{unitId:filters.unit}}:{}),...(query?{OR:[{english:{contains:query,mode:"insensitive" as const}},{translation:{contains:query,mode:"insensitive" as const}}]}:{})},...(filters?.status?{status:filters.status as "NEW"|"LEARNING"|"NEEDS_REVIEW"|"MASTERED"|"CONFIDENT"}:{})};
+  // Filters come from the address bar: ignore values the database would reject.
+  const bookId=isUuid(filters?.book)?filters?.book:undefined,unitId=isUuid(filters?.unit)?filters?.unit:undefined,status=["NEW","LEARNING","NEEDS_REVIEW","MASTERED","CONFIDENT"].includes(filters?.status??"")?filters?.status:undefined;
+  const where={studentId:base.child.id,word:{archivedAt:null,...(bookId?{topic:{unit:{bookId}}}:{}),...(unitId?{topic:{unitId}}:{}),...(query?{OR:[{english:{contains:query,mode:"insensitive" as const}},{translation:{contains:query,mode:"insensitive" as const}}]}:{})},...(status?{status:status as "NEW"|"LEARNING"|"NEEDS_REVIEW"|"MASTERED"|"CONFIDENT"}:{})};
   const [summary,words,books,units]=await Promise.all([
     getStudentVocabularyTrend(parentId,base.child.id,period),
     prisma.studentWordProgress.findMany({where,orderBy:{updatedAt:"desc"},select:{status:true,assessedAt:true,teacherComment:true,word:{select:{id:true,english:true,translation:true,example:true,learnedAt:true,topic:{select:{name:true,unit:{select:{id:true,name:true,book:{select:{id:true,name:true}}}}}}}}}}),

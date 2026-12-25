@@ -132,7 +132,11 @@ export async function resolveGroupContext(tx:Prisma.TransactionClient,bookId:str
   const book=await tx.book.findFirst({where:{id:bookId,status:"ACTIVE",archivedAt:null},select:{id:true}});
   if(!book)throw new AppError("NOT_FOUND","Активный учебник не найден",404);
   let course=await tx.course.findFirst({where:{status:"ACTIVE",archivedAt:null},orderBy:{createdAt:"asc"},select:{id:true}});
-  if(!course)course=await tx.course.upsert({where:{name:SYSTEM_COURSE_NAME},update:{status:"ACTIVE",archivedAt:null},create:{name:SYSTEM_COURSE_NAME,level:"Все уровни",description:"Служебная программа для групп Happy Town"},select:{id:true}});
+  if(!course){
+    course=await tx.course.upsert({where:{name:SYSTEM_COURSE_NAME},update:{status:"ACTIVE",archivedAt:null},create:{name:SYSTEM_COURSE_NAME,level:"Все уровни",description:"Служебная программа для групп Happy Town"},select:{id:true}});
+    const skills=await tx.skillCategory.findMany({where:{isActive:true,archivedAt:null},orderBy:{order:"asc"},select:{id:true}});
+    const courseId=course.id;if(skills.length)await tx.courseSkillCategory.createMany({data:skills.map((skill,index)=>({courseId,skillCategoryId:skill.id,order:index+1})),skipDuplicates:true});
+  }
   let period=await tx.academicPeriod.findFirst({where:{status:"CURRENT",archivedAt:null,startDate:{lte:startDate},endDate:{gte:startDate}},orderBy:{startDate:"desc"},select:{id:true}});
   if(!period){
     const range=academicYearFor(startDate);
@@ -207,6 +211,7 @@ export async function createHomework(raw:unknown, actor:AuthenticatedActor|null)
   const trusted=requireRole(actor,["ADMIN","TEACHER"]), input=homeworkSchema.parse(raw);
   return prisma.$transaction(async tx=>{
     await requireTeacherGroupAccess(tx,trusted,input.groupId);
+    if(input.lessonId&&!await tx.lesson.findFirst({where:{id:input.lessonId,groupId:input.groupId,archivedAt:null},select:{id:true}}))throw new AppError("BUSINESS_RULE_VIOLATION","Урок не относится к этой группе",409);
     const created=await tx.homework.create({data:{...input,createdById:trusted.userId},select:{id:true,groupId:true,title:true,dueDate:true,createdAt:true}});
     const students=await tx.studentGroupEnrollment.findMany({where:{groupId:input.groupId,status:"ACTIVE"},select:{studentId:true}});
     if(students.length) await tx.studentHomeworkStatus.createMany({data:students.map(({studentId})=>({homeworkId:created.id,studentId})),skipDuplicates:true});
@@ -224,7 +229,7 @@ export async function archiveHomework(homeworkId:string, actor:AuthenticatedActo
 }
 
 export async function createTest(raw:unknown, actor:AuthenticatedActor|null) {
-  const trusted=requireRole(actor,["ADMIN","TEACHER"]), input=testSchema.parse(raw); return prisma.$transaction(async tx=>{await requireTeacherGroupAccess(tx,trusted,input.groupId);const created=await tx.test.create({data:{...input,createdById:trusted.userId},select:{id:true,groupId:true,title:true,testDate:true,maxScore:true,status:true}}); await writeAuditLog(tx,{actorUserId:trusted.userId,action:"CREATE",entityType:"Test",entityId:created.id,newData:created}); return created; });
+  const trusted=requireRole(actor,["ADMIN","TEACHER"]), input=testSchema.parse(raw); return prisma.$transaction(async tx=>{await requireTeacherGroupAccess(tx,trusted,input.groupId);if(!await tx.unit.findFirst({where:{id:input.unitId,archivedAt:null,book:{groups:{some:{id:input.groupId}}}},select:{id:true}}))throw new AppError("BUSINESS_RULE_VIOLATION","Раздел не относится к учебнику группы",409);const created=await tx.test.create({data:{...input,createdById:trusted.userId},select:{id:true,groupId:true,title:true,testDate:true,maxScore:true,status:true}}); await writeAuditLog(tx,{actorUserId:trusted.userId,action:"CREATE",entityType:"Test",entityId:created.id,newData:created}); return created; });
 }
 
 export async function updateTest(testId:string, raw:unknown, actor:AuthenticatedActor|null) {

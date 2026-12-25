@@ -44,6 +44,11 @@ export async function createCatalogEntity(kind:AdminCatalogKind, raw:unknown, ac
   return prisma.$transaction(async tx=>{
     const last=await tx.skillCategory.aggregate({_max:{order:true}});
     const created=await tx.skillCategory.create({data:{...input,order:(last._max.order??0)+1},select:{id:true,code:true,name:true,description:true,isActive:true,order:true}});
+    // There is no screen for linking skills to courses, so a new skill applies to every course.
+    for(const course of await tx.course.findMany({where:{archivedAt:null},select:{id:true}})){
+      const lastLink=await tx.courseSkillCategory.aggregate({where:{courseId:course.id},_max:{order:true}});
+      await tx.courseSkillCategory.create({data:{courseId:course.id,skillCategoryId:created.id,order:(lastLink._max.order??0)+1}});
+    }
     await writeAuditLog(tx,{actorUserId:trusted.userId,action:"CREATE",entityType:"SkillCategory",entityId:created.id,newData:created});
     return created;
   });
