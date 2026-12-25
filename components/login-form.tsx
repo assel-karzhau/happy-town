@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { CreditCard, Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useState } from "react";
+import { safeRedirectPath } from "../lib/auth/safe-redirect";
 
 export function LoginForm() {
   const { t } = useI18n();
@@ -29,7 +30,7 @@ export function LoginForm() {
       const session = await response.json();
       const roleHome = session?.user?.role ? `/${String(session.user.role).toLowerCase()}` : "/login";
       const callback = search.get("callbackUrl");
-      router.replace(callback?.startsWith("/") && !callback.startsWith("//") ? callback : roleHome);
+      router.replace(safeRedirectPath(callback, roleHome));
       router.refresh();
     } catch { setError("connectionError"); }
     finally { setLoading(false); }
