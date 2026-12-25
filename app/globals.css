@@ -411,3 +411,6 @@ img{max-width:100%;height:auto}
 .entries-list label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,160px);gap:10px;align-items:center}
 .entries-list input,.entries-list select{height:40px;border:1px solid var(--border);border-radius:10px;padding:0 10px;background:#fff;min-width:0;width:100%}
 .page-toolbar .search{display:flex;align-items:center;gap:8px}
+.parent-analytics-page{grid-template-columns:minmax(0,1fr)}
+.word-filter-form>*{min-width:0}
+.word-filter-form input,.word-filter-form select{width:100%;min-width:0}

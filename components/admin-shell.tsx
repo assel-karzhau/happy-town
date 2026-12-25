@@ -1,5 +1,6 @@
 "use client";
 
+import { historyTitle } from "../lib/i18n/history";
 import Image from "next/image";
 import { LanguageSwitcher, useI18n } from "./i18n-provider";
 import Link from "next/link";
@@ -33,7 +34,7 @@ function CatalogPage({page,data,user}:{page:Page;data:AdminCatalogData;user:User
   const {t,locale}=useI18n();
   if(page==="books"||page==="skills") return <AdminCatalogManager kind={page} data={data}/>;
   if(page==="units"||page==="topics") return <AdminCatalogManager kind="units" data={data}/>;
-  if(page==="history") return <section className="section-card">{data.history.length?<div className="timeline">{data.history.map(item=><div key={item.id}><i><History size={16}/></i><time>{new Intl.DateTimeFormat(locale==="en"?"en-GB":"ru-RU",{dateStyle:"medium"}).format(new Date(item.eventDate))}</time><h3>{item.title}</h3><p>{[item.studentName,item.actorIsSystem?t("systemActor"):item.actorName,item.description].filter(Boolean).join(" · ")}</p></div>)}</div>:<Empty>{t("emptyHistory")}</Empty>}</section>;
+  if(page==="history") return <section className="section-card">{data.history.length?<div className="timeline">{data.history.map(item=><div key={item.id}><i><History size={16}/></i><time>{new Intl.DateTimeFormat(locale==="en"?"en-GB":"ru-RU",{dateStyle:"medium"}).format(new Date(item.eventDate))}</time><h3>{historyTitle(locale,item.eventType,item.title)}</h3><p>{[item.studentName,item.actorIsSystem?t("systemActor"):item.actorName,item.description].filter(Boolean).join(" · ")}</p></div>)}</div>:<Empty>{t("emptyHistory")}</Empty>}</section>;
   return <section className="section-card"><div className="profile-hero"><span className="avatar big">{user.name.split(" ").map(part=>part[0]).slice(0,2).join("")}</span><div><h3>{user.name}</h3><p>{t("adminRole")}</p></div></div><dl className="profile-dl"><div><dt>Email</dt><dd>{user.email||t("notProvided")}</dd></div><div><dt>{t("role")}</dt><dd>{t("adminRole")}</dd></div><div><dt>{t("status")}</dt><dd><EntityStatusBadge status="active" label={t("active")}/></dd></div></dl></section>;
 }
 
