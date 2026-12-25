@@ -416,3 +416,4 @@ img{max-width:100%;height:auto}
 .word-filter-form input,.word-filter-form select{width:100%;min-width:0}
 .not-found-page{min-height:100svh;display:grid;place-items:center;padding:24px}
 .not-found-page .btn{margin-top:14px}
+.show-more{display:flex;justify-content:center;padding:18px 0}

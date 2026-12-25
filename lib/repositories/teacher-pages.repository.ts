@@ -76,22 +76,25 @@ export async function getTeacherAttendance(userId:string){
   return {groups,lessons:lessons.map(row=>({...row,lessonDate:row.lessonDate.toISOString(),group:{...row.group,enrollments:row.group.enrollments.filter(item=>memberOnDay(item,row.lessonDate)).map(item=>({student:{...item.student,name:fullName(item.student)}}))}}))};
 }
 
-export async function getTeacherLessons(userId:string){
+export async function getTeacherLessons(userId:string,limit?:number){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const lessons=await prisma.lesson.findMany({where:{teacherId:userId,groupId:{in:groupIds},archivedAt:null},orderBy:{lessonDate:"desc"},select:{id:true,title:true,lessonDate:true,lessonType:true,status:true,summary:true,studiedContent:true,grammar:true,parentComment:true,internalTeacherComment:true,group:{select:{id:true,name:true}},book:{select:{id:true,name:true}},unit:{select:{id:true,name:true}},topic:{select:{id:true,name:true}},words:{where:{archivedAt:null},select:{id:true,english:true,translation:true}},homeworks:{where:{archivedAt:null},select:{id:true,title:true}}}});
-  return {groups,lessons:lessons.map(row=>({...row,lessonDate:row.lessonDate.toISOString()}))};
+  const found=await prisma.lesson.findMany({where:{teacherId:userId,groupId:{in:groupIds},archivedAt:null},orderBy:{lessonDate:"desc"},...(limit?{take:limit+1}:{}),select:{id:true,title:true,lessonDate:true,lessonType:true,status:true,summary:true,studiedContent:true,grammar:true,parentComment:true,internalTeacherComment:true,group:{select:{id:true,name:true}},book:{select:{id:true,name:true}},unit:{select:{id:true,name:true}},topic:{select:{id:true,name:true}},words:{where:{archivedAt:null},select:{id:true,english:true,translation:true}},homeworks:{where:{archivedAt:null},select:{id:true,title:true}}}});
+  const lessons=limit?found.slice(0,limit):found;
+  return {groups,hasMore:found.length>lessons.length,lessons:lessons.map(row=>({...row,lessonDate:row.lessonDate.toISOString()}))};
 }
 
-export async function getTeacherHomework(userId:string){
+export async function getTeacherHomework(userId:string,limit?:number){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const items=await prisma.homework.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{createdAt:"desc"},select:{id:true,title:true,createdAt:true,dueDate:true,bookName:true,page:true,exercises:true,description:true,attachmentUrl:true,group:{select:{id:true,name:true}},lesson:{select:{topic:{select:{name:true}}}},studentStatuses:{select:{id:true,status:true,teacherComment:true,student:{select:{id:true,firstName:true,lastName:true}}}}}});
-  return {groups,items:items.map(row=>({...row,createdAt:row.createdAt.toISOString(),dueDate:row.dueDate?.toISOString()??null,studentStatuses:row.studentStatuses.map(status=>({...status,student:{...status.student,name:fullName(status.student)}}))}))};
+  const found=await prisma.homework.findMany({where:{groupId:{in:groupIds},archivedAt:null},orderBy:{createdAt:"desc"},...(limit?{take:limit+1}:{}),select:{id:true,title:true,createdAt:true,dueDate:true,bookName:true,page:true,exercises:true,description:true,attachmentUrl:true,group:{select:{id:true,name:true}},lesson:{select:{topic:{select:{name:true}}}},studentStatuses:{select:{id:true,status:true,teacherComment:true,student:{select:{id:true,firstName:true,lastName:true}}}}}});
+  const items=limit?found.slice(0,limit):found;
+  return {groups,hasMore:found.length>items.length,items:items.map(row=>({...row,createdAt:row.createdAt.toISOString(),dueDate:row.dueDate?.toISOString()??null,studentStatuses:row.studentStatuses.map(status=>({...status,student:{...status.student,name:fullName(status.student)}}))}))};
 }
 
-export async function getTeacherWords(userId:string){
+export async function getTeacherWords(userId:string,limit?:number){
   const groups=await getTeacherGroups(userId),groupIds=groups.map(item=>item.id);
-  const items=await prisma.vocabularyWord.findMany({where:{archivedAt:null,OR:[{createdById:userId},{lesson:{groupId:{in:groupIds}}}]},orderBy:{createdAt:"desc"},select:{id:true,english:true,translation:true,example:true,learnedAt:true,topic:{select:{id:true,name:true,unit:{select:{id:true,name:true,book:{select:{id:true,name:true}}}}}},studentProgress:{where:{student:{enrollments:{some:{status:"ACTIVE",endedAt:null,groupId:{in:groupIds}}}}},select:{studentId:true,status:true,student:{select:{firstName:true,lastName:true}}}}}});
-  return {groups,items:items.map(row=>({...row,learnedAt:row.learnedAt?.toISOString()??null}))};
+  const found=await prisma.vocabularyWord.findMany({where:{archivedAt:null,OR:[{createdById:userId},{lesson:{groupId:{in:groupIds}}}]},orderBy:{createdAt:"desc"},...(limit?{take:limit+1}:{}),select:{id:true,english:true,translation:true,example:true,learnedAt:true,topic:{select:{id:true,name:true,unit:{select:{id:true,name:true,book:{select:{id:true,name:true}}}}}},studentProgress:{where:{student:{enrollments:{some:{status:"ACTIVE",endedAt:null,groupId:{in:groupIds}}}}},select:{studentId:true,status:true,student:{select:{firstName:true,lastName:true}}}}}});
+  const items=limit?found.slice(0,limit):found;
+  return {groups,hasMore:found.length>items.length,items:items.map(row=>({...row,learnedAt:row.learnedAt?.toISOString()??null}))};
 }
 
 export async function getTeacherTests(userId:string){
