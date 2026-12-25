@@ -27,8 +27,10 @@ export async function requireRole(...roles: UserRole[]): Promise<SessionUser> {
 }
 
 export const requireAdmin = () => requireRole("ADMIN");
-export const requireTeacher = () => requireRole("TEACHER");
-export const requireParent = () => requireRole("PARENT");
+// For pages: someone who is not signed in goes to the sign-in form instead of an error screen.
+// API routes use requireRole, which answers 401 or 403.
+export const requireTeacher = () => requirePageRole("TEACHER", "/teacher");
+export const requireParent = () => requirePageRole("PARENT", "/parent");
 
 export async function requirePageRole(role: UserRole, returnTo: string): Promise<SessionUser> {
   const user = await getCurrentUser();

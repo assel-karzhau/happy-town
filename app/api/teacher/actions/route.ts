@@ -1,6 +1,6 @@
 import { readJsonObject } from "../../../../lib/http/read-json";
 import { revalidatePath } from "next/cache";
-import { requireTeacher } from "../../../../lib/auth/authorization";
+import { requireRole } from "../../../../lib/auth/authorization";
 import { apiError } from "../../../../lib/http/api-response";
 import { createLesson, saveAttendance } from "../../../../lib/services/lesson.service";
 import { archiveHomework, archiveTest, createHomework, createTest, updateHomework, updateTest } from "../../../../lib/services/management.service";
@@ -11,7 +11,7 @@ import { AppError } from "../../../../lib/errors/app-error";
 export const runtime="nodejs";export const dynamic="force-dynamic";
 export async function POST(request:Request){
   try{
-    const user=await requireTeacher(),body=await readJsonObject(request),actor={userId:user.userId,role:user.role};
+    const user=await requireRole("TEACHER"),body=await readJsonObject(request),actor={userId:user.userId,role:user.role};
     const data={...(body.data??{})};if(["createLesson","saveMonthlyAssessment","saveTeacherReview"].includes(body.action))data.teacherId=user.userId;
     const actions:Record<string,()=>Promise<unknown>>={
       saveAttendance:()=>saveAttendance(data,actor),createLesson:()=>createLesson(data,actor),updateLesson:()=>updateLesson(data,actor),archiveLesson:()=>archiveLesson(data,actor),
